@@ -18,7 +18,8 @@ final class DpsXmlFactory
      * Estrutura esperada (baseada no XML fornecido pelo cliente):
      * - infDPS:
      *   - Id (string) ou será derivado de cLocEmi + prest + serie + nDPS
-     *   - tpAmb (1|2), dhEmi (ISO8601), verAplic, serie, nDPS, dCompet (YYYY-MM-DD), tpEmit, cLocEmi
+     *   - tpAmb (1|2), dhEmi (ISO8601), verAplic, serie, nDPS, dCompet (YYYY-MM-DD)
+     *   - tpEmit, finNFSe? (0|1|2), cLocEmi
      *   - subst?: { chSubstda (50 chars), cMotivo (1|2|3|4|5|99), xMotivo? (15-255 chars, obrigatório quando cMotivo=99) }
      *   - prest: { CNPJ|CPF, email?, regTrib: { opSimpNac, regEspTrib } }
      *   - toma?: { CNPJ|CPF, xNome?, end?: { endNac?: { cMun?, CEP? }, xLgr?, nro?, xCpl?, xBairro? }, fone?, email? }
@@ -38,6 +39,8 @@ final class DpsXmlFactory
         $nDps = (string) ($inf['nDPS'] ?? '');
         $dCompet = (string) ($inf['dCompet'] ?? '');
         $tpEmit = (string) ($inf['tpEmit'] ?? '');
+        $finNfseRaw = $inf['finNFSe'] ?? null;
+        $finNfse = is_scalar($finNfseRaw) ? trim((string) $finNfseRaw) : '';
         $cLocEmi = (string) ($inf['cLocEmi'] ?? '');
 
         foreach ([
@@ -84,6 +87,12 @@ final class DpsXmlFactory
         self::appendText($doc, $infDps, 'nDPS', $nDps);
         self::appendText($doc, $infDps, 'dCompet', $dCompet);
         self::appendText($doc, $infDps, 'tpEmit', $tpEmit);
+        // NT 009: finNFSe fica em infDPS, entre tpEmit e cLocEmi.
+        // Só sai quando preenchido: o leiaute antigo de produção vale até 30/11
+        // e rejeita a tag (E1235). 0 é NFS-e regular e precisa ser gravado.
+        if ($finNfse !== '') {
+            self::appendText($doc, $infDps, 'finNFSe', $finNfse);
+        }
         self::appendText($doc, $infDps, 'cLocEmi', $cLocEmi);
 
         $subst = is_array($inf['subst'] ?? null) ? $inf['subst'] : null;

@@ -80,4 +80,41 @@ final class DpsXmlFactoryTest extends TestCase
         self::assertStringContainsString('<idAtvEvt>EVT-2026-001</idAtvEvt>', $xml);
         self::assertStringNotContainsString('<CEP>', $xml);
     }
+
+    public function testFromArrayOmitsFinNfseWhenAbsent(): void
+    {
+        $xml = DpsXmlFactory::fromArray(self::basePayload());
+
+        self::assertStringNotContainsString('<finNFSe>', $xml);
+        self::assertMatchesRegularExpression(
+            '/<tpEmit>1<\/tpEmit><cLocEmi>3304557<\/cLocEmi>/',
+            $xml
+        );
+    }
+
+    public function testFromArrayWritesFinNfseBetweenTpEmitAndCLocEmi(): void
+    {
+        $payload = self::basePayload();
+        $payload['infDPS']['finNFSe'] = 0;
+
+        $xml = DpsXmlFactory::fromArray($payload);
+
+        self::assertMatchesRegularExpression(
+            '/<tpEmit>1<\/tpEmit><finNFSe>0<\/finNFSe><cLocEmi>3304557<\/cLocEmi>/',
+            $xml
+        );
+    }
+
+    public function testFromArrayOmitsFinNfseWhenEmpty(): void
+    {
+        $payload = self::basePayload();
+        $payload['infDPS']['finNFSe'] = null;
+
+        $xml = DpsXmlFactory::fromArray($payload);
+        self::assertStringNotContainsString('<finNFSe>', $xml);
+
+        $payload['infDPS']['finNFSe'] = '   ';
+        $xml = DpsXmlFactory::fromArray($payload);
+        self::assertStringNotContainsString('<finNFSe>', $xml);
+    }
 }

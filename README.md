@@ -110,6 +110,9 @@ $payload = [
         'nDPS' => '1000',
         'dCompet' => '2026-01-15',
         'tpEmit' => 1,
+        // Opcional. NT 009 (produção restrita): 0 = regular, 1 = crédito, 2 = débito.
+        // Omita em produção enquanto o leiaute antigo valer (até 30/11).
+        // 'finNFSe' => 0,
         'cLocEmi' => '3550308',
         'prest' => [
             'CNPJ' => '12345678000190',
@@ -153,6 +156,20 @@ $response = $sdk->submitNfseFromArray($payload);
 
 echo $response->chaveAcesso;
 ```
+
+## Finalidade da NFS-e (`finNFSe`)
+
+A NT 009 reposicionou `finNFSe` em `infDPS`, entre `tpEmit` e `cLocEmi`. Na produção restrita, a DPS sem essa tag é rejeitada com **E1235**.
+
+Informe o campo no payload de `submitNfseFromArray()`:
+
+| Valor | Significado |
+|-------|-------------|
+| `0` | NFS-e regular |
+| `1` | NFS-e de crédito |
+| `2` | NFS-e de débito |
+
+A tag só é gravada quando o valor vem preenchido. `0` é gravado. `null`, ausência ou string vazia não geram a tag — o leiaute antigo de produção segue válido até 30/11 e rejeita `finNFSe` inesperada.
 
 ## Atividade/Evento (`atvEvento`)
 

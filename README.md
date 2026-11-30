@@ -193,6 +193,26 @@ Quando `indDest` for `1`, o grupo `dest` entra logo em seguida e leva um documen
 
 Na produção restrita (`tpAmb` 2), a omissão do campo grava `indDest` `0`. Em produção (`tpAmb` 1) a tag só sai quando o valor vem preenchido, porque o leiaute antigo rejeita `indDest` inesperada.
 
+## Regime de apuração do Simples Nacional (`regApTribSN`)
+
+O campo fica em `prest/regTrib`, entre `opSimpNac` e `regEspTrib`. Ele é obrigatório quando `opSimpNac` é `3` (ME/EPP). Sem ele, a SEFIN rejeita com **E0166**. Com `opSimpNac` `1` (não optante) ou `2` (MEI), o campo não deve ser enviado (**E0162**).
+
+| Valor | Significado |
+|-------|-------------|
+| `1` | Tributos federais e o ISS apurados pelo Simples Nacional |
+| `2` | Tributos federais pelo Simples Nacional e o ISS pela legislação municipal |
+| `3` | Tributos federais e o ISS fora do Simples Nacional, cada um pela sua legislação |
+
+Com `regApTribSN` `1`, `regEspTrib` tem de ser `0`.
+
+```php
+'regTrib' => [
+    'opSimpNac' => 3,
+    'regApTribSN' => 1,
+    'regEspTrib' => 0,
+],
+```
+
 ## Atividade/Evento (`atvEvento`)
 
 Quando o `cTribNac` pertence ao **item 12** da LC 116/2003 (códigos que começam com `12`, como `120801` — feiras, exposições, congressos etc.), a SEFIN exige o grupo `serv/atvEvento`. Sem ele, a emissão é rejeitada com o erro **E0390**.

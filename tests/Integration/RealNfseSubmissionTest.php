@@ -106,6 +106,7 @@ final class RealNfseSubmissionTest extends TestCase
                     'email' => $q('//nfse:DPS/nfse:infDPS/nfse:prest/nfse:email'),
                     'regTrib' => [
                         'opSimpNac' => (int) $q('//nfse:DPS/nfse:infDPS/nfse:prest/nfse:regTrib/nfse:opSimpNac'),
+                        'regApTribSN' => $q('//nfse:DPS/nfse:infDPS/nfse:prest/nfse:regTrib/nfse:regApTribSN'),
                         'regEspTrib' => (int) $q('//nfse:DPS/nfse:infDPS/nfse:prest/nfse:regTrib/nfse:regEspTrib'),
                     ],
                 ],

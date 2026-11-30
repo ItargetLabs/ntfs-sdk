@@ -21,7 +21,7 @@ final class DpsXmlFactory
      *   - tpAmb (1|2), dhEmi (ISO8601), verAplic, serie, nDPS, dCompet (YYYY-MM-DD)
      *   - tpEmit, finNFSe? (0|1|2), cLocEmi
      *   - subst?: { chSubstda (50 chars), cMotivo (1|2|3|4|5|99), xMotivo? (15-255 chars, obrigatório quando cMotivo=99) }
-     *   - prest: { CNPJ|CPF, email?, regTrib: { opSimpNac, regEspTrib } }
+     *   - prest: { CNPJ|CPF, email?, regTrib: { opSimpNac, regApTribSN? (1|2|3, obrigatório quando opSimpNac=3), regEspTrib } }
      *   - toma?: { CNPJ|CPF, xNome?, end?: { endNac?: { cMun?, CEP? }, xLgr?, nro?, xCpl?, xBairro? }, fone?, email? }
      *   - indDest? (0|1). NT 009 release 2: obrigatório na produção restrita, entre toma e serv. Em tpAmb 2, a omissão grava 0.
      *   - dest?: quando indDest=1. { CNPJ|CPF|NIF|cNaoNIF, xNome, end?: { endNac?: { cMun?, CEP? }|endExt?: { cPais, cEndPost, xCidade, xEstProvReg }, xLgr, nro, xCpl?, xBairro }, fone?, email? }
@@ -259,8 +259,33 @@ final class DpsXmlFactory
 
         $regTribEl = $doc->createElementNS(self::NFSE_NS, 'regTrib');
         $prestEl->appendChild($regTribEl);
-        self::appendText($doc, $regTribEl, 'opSimpNac', (string) ($regTrib['opSimpNac'] ?? ''));
-        self::appendText($doc, $regTribEl, 'regEspTrib', (string) ($regTrib['regEspTrib'] ?? ''));
+
+        $opSimpNac = trim((string) ($regTrib['opSimpNac'] ?? ''));
+        $regApTribSnRaw = $regTrib['regApTribSN'] ?? null;
+        $regApTribSn = is_scalar($regApTribSnRaw) ? trim((string) $regApTribSnRaw) : '';
+        $regEspTrib = trim((string) ($regTrib['regEspTrib'] ?? ''));
+
+        // E0166: ME/EPP (opSimpNac 3) precisa informar o regime de apuração do SN.
+        // E0162: não optante (1) e MEI (2) não podem informar esse campo.
+        if ($opSimpNac === '3' && $regApTribSn === '') {
+            throw new ValidationException('prest.regTrib.regApTribSN is required when opSimpNac is 3.');
+        }
+        if ($regApTribSn !== '' && in_array($opSimpNac, ['1', '2'], true)) {
+            throw new ValidationException('prest.regTrib.regApTribSN must be omitted when opSimpNac is 1 or 2.');
+        }
+        if ($regApTribSn !== '' && !in_array($regApTribSn, ['1', '2', '3'], true)) {
+            throw new ValidationException('prest.regTrib.regApTribSN must be 1, 2 or 3.');
+        }
+        // E0175: apuração integral pelo SN exige regime especial municipal "Nenhum".
+        if ($opSimpNac === '3' && $regApTribSn === '1' && $regEspTrib !== '0') {
+            throw new ValidationException('prest.regTrib.regEspTrib must be 0 when opSimpNac is 3 and regApTribSN is 1.');
+        }
+
+        self::appendText($doc, $regTribEl, 'opSimpNac', $opSimpNac);
+        if ($regApTribSn !== '') {
+            self::appendText($doc, $regTribEl, 'regApTribSN', $regApTribSn);
+        }
+        self::appendText($doc, $regTribEl, 'regEspTrib', $regEspTrib);
     }
 
     /**

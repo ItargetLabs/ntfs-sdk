@@ -199,4 +199,63 @@ final class DpsXmlFactoryTest extends TestCase
         $this->expectException(ValidationException::class);
         DpsXmlFactory::fromArray($payload);
     }
+
+    public function testFromArrayOmitsRegApTribSnWhenNotOptante(): void
+    {
+        $xml = DpsXmlFactory::fromArray(self::basePayload());
+
+        self::assertStringNotContainsString('<regApTribSN>', $xml);
+        self::assertMatchesRegularExpression(
+            '/<opSimpNac>1<\/opSimpNac><regEspTrib>0<\/regEspTrib>/',
+            $xml
+        );
+    }
+
+    public function testFromArrayWritesRegApTribSnForMeEpp(): void
+    {
+        $payload = self::basePayload();
+        $payload['infDPS']['prest']['regTrib'] = [
+            'opSimpNac' => 3,
+            'regApTribSN' => 1,
+            'regEspTrib' => 0,
+        ];
+
+        $xml = DpsXmlFactory::fromArray($payload);
+
+        self::assertMatchesRegularExpression(
+            '/<opSimpNac>3<\/opSimpNac><regApTribSN>1<\/regApTribSN><regEspTrib>0<\/regEspTrib>/',
+            $xml
+        );
+    }
+
+    public function testFromArrayRejectsMeEppWithoutRegApTribSn(): void
+    {
+        $payload = self::basePayload();
+        $payload['infDPS']['prest']['regTrib']['opSimpNac'] = 3;
+
+        $this->expectException(ValidationException::class);
+        DpsXmlFactory::fromArray($payload);
+    }
+
+    public function testFromArrayRejectsRegApTribSnWhenNotMeEpp(): void
+    {
+        $payload = self::basePayload();
+        $payload['infDPS']['prest']['regTrib']['regApTribSN'] = 1;
+
+        $this->expectException(ValidationException::class);
+        DpsXmlFactory::fromArray($payload);
+    }
+
+    public function testFromArrayRejectsRegApTribSnOneWithSpecialTaxRegime(): void
+    {
+        $payload = self::basePayload();
+        $payload['infDPS']['prest']['regTrib'] = [
+            'opSimpNac' => 3,
+            'regApTribSN' => 1,
+            'regEspTrib' => 6,
+        ];
+
+        $this->expectException(ValidationException::class);
+        DpsXmlFactory::fromArray($payload);
+    }
 }

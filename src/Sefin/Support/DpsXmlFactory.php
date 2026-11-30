@@ -23,6 +23,8 @@ final class DpsXmlFactory
      *   - subst?: { chSubstda (50 chars), cMotivo (1|2|3|4|5|99), xMotivo? (15-255 chars, obrigatório quando cMotivo=99) }
      *   - prest: { CNPJ|CPF, email?, regTrib: { opSimpNac, regEspTrib } }
      *   - toma?: { CNPJ|CPF, xNome?, end?: { endNac?: { cMun?, CEP? }, xLgr?, nro?, xCpl?, xBairro? }, fone?, email? }
+     *   - indDest? (0|1). NT 009 release 2: obrigatório na produção restrita, entre toma e serv.
+     *   - dest?: quando indDest=1. { CNPJ|CPF|NIF|cNaoNIF, xNome, end?: { endNac?: { cMun?, CEP? }|endExt?: { cPais, cEndPost, xCidade, xEstProvReg }, xLgr, nro, xCpl?, xBairro }, fone?, email? }
      *   - serv: { locPrest: { cLocPrestacao }, cServ: { cTribNac, cTribMun?, xDescServ }, atvEvento?: { xNome, dtIni, dtFim, idAtvEvt?|end?: { CEP?|endExt?: { cEndPost, xCidade, xEstProvReg }, xLgr, nro, xCpl?, xBairro } } }
      *   - valores: { vServPrest: { vServ }, trib: { tribMun: { tribISSQN, tpRetISSQN }, totTrib?: { vTotTrib?: { vTotTribFed, vTotTribEst, vTotTribMun } } } }
      *
@@ -105,6 +107,29 @@ final class DpsXmlFactory
         $toma = is_array($inf['toma'] ?? null) ? $inf['toma'] : null;
         if ($toma !== null) {
             self::appendToma($doc, $infDps, $toma);
+        }
+
+        // NT 009 release 2 (XSD 2026-11-24): indDest sai de IBSCBS e fica na raiz
+        // de infDPS, depois de toma e antes de serv. Sem a tag, a produção restrita
+        // rejeita serv com E1235. Só grava quando vier preenchido.
+        $indDestRaw = $inf['indDest'] ?? null;
+        $indDest = is_scalar($indDestRaw) ? trim((string) $indDestRaw) : '';
+        if ($indDest !== '') {
+            if (!in_array($indDest, ['0', '1'], true)) {
+                throw new ValidationException('infDPS.indDest must be 0 or 1.');
+            }
+            self::appendText($doc, $infDps, 'indDest', $indDest);
+        }
+
+        $dest = is_array($inf['dest'] ?? null) ? $inf['dest'] : null;
+        if ($dest !== null && $indDest !== '1') {
+            throw new ValidationException('infDPS.dest requires indDest = 1.');
+        }
+        if ($indDest === '1' && $dest === null) {
+            throw new ValidationException('infDPS.dest is required when indDest is 1.');
+        }
+        if ($dest !== null) {
+            self::appendDest($doc, $infDps, $dest);
         }
 
         $serv = is_array($inf['serv'] ?? null) ? $inf['serv'] : null;
@@ -289,6 +314,113 @@ final class DpsXmlFactory
         if (trim($email) !== '') {
             self::appendText($doc, $tomaEl, 'email', $email);
         }
+    }
+
+    /**
+     * Destinatário distinto do tomador (indDest = 1).
+     *
+     * @param array<string, mixed> $dest
+     */
+    private static function appendDest(DOMDocument $doc, DOMElement $infDps, array $dest): void
+    {
+        $destEl = $doc->createElementNS(self::NFSE_NS, 'dest');
+        $infDps->appendChild($destEl);
+
+        $docs = [
+            'CNPJ' => trim((string) ($dest['CNPJ'] ?? '')),
+            'CPF' => trim((string) ($dest['CPF'] ?? '')),
+            'NIF' => trim((string) ($dest['NIF'] ?? '')),
+            'cNaoNIF' => trim((string) ($dest['cNaoNIF'] ?? '')),
+        ];
+        $filled = array_filter($docs, static fn (string $value): bool => $value !== '');
+        if (count($filled) !== 1) {
+            throw new ValidationException('dest requires exactly one of CNPJ, CPF, NIF or cNaoNIF.');
+        }
+        foreach ($docs as $field => $value) {
+            if ($value !== '') {
+                self::appendText($doc, $destEl, $field, $value);
+            }
+        }
+
+        $xNome = trim((string) ($dest['xNome'] ?? ''));
+        if ($xNome === '') {
+            throw new ValidationException('dest.xNome is required.');
+        }
+        self::appendText($doc, $destEl, 'xNome', $xNome);
+
+        $end = is_array($dest['end'] ?? null) ? $dest['end'] : null;
+        if ($end !== null) {
+            self::appendPartyEnd($doc, $destEl, $end, 'dest.end');
+        }
+
+        $fone = trim((string) ($dest['fone'] ?? ''));
+        if ($fone !== '') {
+            self::appendText($doc, $destEl, 'fone', $fone);
+        }
+
+        $email = trim((string) ($dest['email'] ?? ''));
+        if ($email !== '') {
+            self::appendText($doc, $destEl, 'email', $email);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $end
+     */
+    private static function appendPartyEnd(DOMDocument $doc, DOMElement $parent, array $end, string $path): void
+    {
+        $endEl = $doc->createElementNS(self::NFSE_NS, 'end');
+        $parent->appendChild($endEl);
+
+        $endNac = is_array($end['endNac'] ?? null) ? $end['endNac'] : null;
+        $endExt = is_array($end['endExt'] ?? null) ? $end['endExt'] : null;
+        if ($endNac !== null && $endExt !== null) {
+            throw new ValidationException(sprintf('%s.endNac and %s.endExt are mutually exclusive.', $path, $path));
+        }
+        if ($endNac === null && $endExt === null) {
+            throw new ValidationException(sprintf('%s.endNac or %s.endExt is required.', $path, $path));
+        }
+
+        if ($endNac !== null) {
+            $endNacEl = $doc->createElementNS(self::NFSE_NS, 'endNac');
+            $endEl->appendChild($endNacEl);
+            foreach (['cMun', 'CEP'] as $field) {
+                $v = trim((string) ($endNac[$field] ?? ''));
+                if ($v === '') {
+                    throw new ValidationException(sprintf('%s.endNac.%s is required.', $path, $field));
+                }
+                self::appendText($doc, $endNacEl, $field, $v);
+            }
+        } else {
+            $endExtEl = $doc->createElementNS(self::NFSE_NS, 'endExt');
+            $endEl->appendChild($endExtEl);
+            foreach (['cPais', 'cEndPost', 'xCidade', 'xEstProvReg'] as $field) {
+                $v = trim((string) ($endExt[$field] ?? ''));
+                if ($v === '') {
+                    throw new ValidationException(sprintf('%s.endExt.%s is required.', $path, $field));
+                }
+                self::appendText($doc, $endExtEl, $field, $v);
+            }
+        }
+
+        foreach (['xLgr', 'nro'] as $field) {
+            $v = trim((string) ($end[$field] ?? ''));
+            if ($v === '') {
+                throw new ValidationException(sprintf('%s.%s is required.', $path, $field));
+            }
+            self::appendText($doc, $endEl, $field, $v);
+        }
+
+        $xCpl = trim((string) ($end['xCpl'] ?? ''));
+        if ($xCpl !== '') {
+            self::appendText($doc, $endEl, 'xCpl', $xCpl);
+        }
+
+        $xBairro = trim((string) ($end['xBairro'] ?? ''));
+        if ($xBairro === '') {
+            throw new ValidationException(sprintf('%s.xBairro is required.', $path));
+        }
+        self::appendText($doc, $endEl, 'xBairro', $xBairro);
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SefinSdk\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
+use SefinSdk\Exception\ValidationException;
 use SefinSdk\Support\DpsXmlFactory;
 
 final class DpsXmlFactoryTest extends TestCase
@@ -116,5 +117,77 @@ final class DpsXmlFactoryTest extends TestCase
         $payload['infDPS']['finNFSe'] = '   ';
         $xml = DpsXmlFactory::fromArray($payload);
         self::assertStringNotContainsString('<finNFSe>', $xml);
+    }
+
+    public function testFromArrayOmitsIndDestWhenAbsent(): void
+    {
+        $xml = DpsXmlFactory::fromArray(self::basePayload());
+
+        self::assertStringNotContainsString('<indDest>', $xml);
+        self::assertMatchesRegularExpression(
+            '/<cLocEmi>3304557<\/cLocEmi><prest>/',
+            $xml
+        );
+        self::assertMatchesRegularExpression(
+            '/<\/prest><serv>/',
+            $xml
+        );
+    }
+
+    public function testFromArrayWritesIndDestBeforeServ(): void
+    {
+        $payload = self::basePayload();
+        $payload['infDPS']['indDest'] = 0;
+
+        $xml = DpsXmlFactory::fromArray($payload);
+
+        self::assertMatchesRegularExpression(
+            '/<\/prest><indDest>0<\/indDest><serv>/',
+            $xml
+        );
+        self::assertStringNotContainsString('<dest>', $xml);
+    }
+
+    public function testFromArrayWritesDestWhenIndDestIsOne(): void
+    {
+        $payload = self::basePayload();
+        $payload['infDPS']['indDest'] = 1;
+        $payload['infDPS']['dest'] = [
+            'CPF' => '06094566360',
+            'xNome' => 'CAIO CESAR PONTE',
+            'end' => [
+                'endNac' => ['cMun' => '2304400', 'CEP' => '60115171'],
+                'xLgr' => 'Carlos Vasconcelos',
+                'nro' => '2427',
+                'xBairro' => 'Aldeota',
+            ],
+            'email' => 'caio.cesar@itarget.com.br',
+        ];
+
+        $xml = DpsXmlFactory::fromArray($payload);
+
+        self::assertMatchesRegularExpression(
+            '/<indDest>1<\/indDest><dest><CPF>06094566360<\/CPF><xNome>CAIO CESAR PONTE<\/xNome><end><endNac><cMun>2304400<\/cMun><CEP>60115171<\/CEP><\/endNac><xLgr>Carlos Vasconcelos<\/xLgr><nro>2427<\/nro><xBairro>Aldeota<\/xBairro><\/end><email>caio\.cesar@itarget\.com\.br<\/email><\/dest><serv>/',
+            $xml
+        );
+    }
+
+    public function testFromArrayRejectsDestWithoutIndDestOne(): void
+    {
+        $payload = self::basePayload();
+        $payload['infDPS']['indDest'] = 0;
+        $payload['infDPS']['dest'] = ['CPF' => '06094566360', 'xNome' => 'CAIO CESAR PONTE'];
+
+        $this->expectException(ValidationException::class);
+        DpsXmlFactory::fromArray($payload);
+    }
+
+    public function testFromArrayRejectsIndDestOneWithoutDest(): void
+    {
+        $payload = self::basePayload();
+        $payload['infDPS']['indDest'] = 1;
+
+        $this->expectException(ValidationException::class);
+        DpsXmlFactory::fromArray($payload);
     }
 }

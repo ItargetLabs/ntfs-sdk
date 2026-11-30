@@ -132,6 +132,9 @@ $payload = [
             'fone' => '11999990000',
             'email' => 'cliente@example.com',
         ],
+        // Obrigatório na produção restrita desde o XSD 2026-11-24.
+        // 0 = destinatário é o tomador; 1 = outro destinatário (envie dest).
+        // 'indDest' => 0,
         'serv' => [
             'locPrest' => ['cLocPrestacao' => '3550308'],
             'cServ' => [
@@ -170,6 +173,25 @@ Informe o campo no payload de `submitNfseFromArray()`:
 | `2` | NFS-e de débito |
 
 A tag só é gravada quando o valor vem preenchido. `0` é gravado. `null`, ausência ou string vazia não geram a tag — o leiaute antigo de produção segue válido até 30/11 e rejeita `finNFSe` inesperada.
+
+## Destinatário (`indDest`)
+
+O XSD de 24/11/2026 (NT 009, release 2) tirou `indDest` de dentro de `IBSCBS` e passou a exigi-lo na raiz de `infDPS`, depois de `toma` e antes de `serv`. Na produção restrita, a DPS sem essa tag é rejeitada com **E1235** (`serv` inválido; elemento esperado: `indDest`).
+
+Informe o campo no payload de `submitNfseFromArray()`:
+
+| Valor | Significado |
+|-------|-------------|
+| `0` | O destinatário é o próprio tomador |
+| `1` | O destinatário é outra pessoa ou outro estabelecimento. Nesse caso, envie também `dest` |
+
+```php
+'indDest' => 0,
+```
+
+Quando `indDest` for `1`, o grupo `dest` entra logo em seguida e leva um documento (`CNPJ`, `CPF`, `NIF` ou `cNaoNIF`), `xNome` e, se houver, o endereço. Com `indDest` igual a `0`, omita `dest`.
+
+A tag só é gravada quando o valor vem preenchido, no mesmo critério de `finNFSe`.
 
 ## Atividade/Evento (`atvEvento`)
 

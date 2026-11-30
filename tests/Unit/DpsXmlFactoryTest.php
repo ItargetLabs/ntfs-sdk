@@ -119,15 +119,24 @@ final class DpsXmlFactoryTest extends TestCase
         self::assertStringNotContainsString('<finNFSe>', $xml);
     }
 
-    public function testFromArrayOmitsIndDestWhenAbsent(): void
+    public function testFromArrayDefaultsIndDestOnRestrictedProduction(): void
     {
         $xml = DpsXmlFactory::fromArray(self::basePayload());
 
-        self::assertStringNotContainsString('<indDest>', $xml);
         self::assertMatchesRegularExpression(
-            '/<cLocEmi>3304557<\/cLocEmi><prest>/',
+            '/<\/prest><indDest>0<\/indDest><serv>/',
             $xml
         );
+    }
+
+    public function testFromArrayOmitsIndDestWhenAbsentInProduction(): void
+    {
+        $payload = self::basePayload();
+        $payload['infDPS']['tpAmb'] = 1;
+
+        $xml = DpsXmlFactory::fromArray($payload);
+
+        self::assertStringNotContainsString('<indDest>', $xml);
         self::assertMatchesRegularExpression(
             '/<\/prest><serv>/',
             $xml

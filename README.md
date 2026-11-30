@@ -191,7 +191,7 @@ Informe o campo no payload de `submitNfseFromArray()`:
 
 Quando `indDest` for `1`, o grupo `dest` entra logo em seguida e leva um documento (`CNPJ`, `CPF`, `NIF` ou `cNaoNIF`), `xNome` e, se houver, o endereço. Com `indDest` igual a `0`, omita `dest`.
 
-A tag só é gravada quando o valor vem preenchido, no mesmo critério de `finNFSe`.
+Na produção restrita (`tpAmb` 2), a omissão do campo grava `indDest` `0`. Em produção (`tpAmb` 1) a tag só sai quando o valor vem preenchido, porque o leiaute antigo rejeita `indDest` inesperada.
 
 ## Atividade/Evento (`atvEvento`)
 

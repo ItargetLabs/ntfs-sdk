@@ -23,7 +23,7 @@ final class DpsXmlFactory
      *   - subst?: { chSubstda (50 chars), cMotivo (1|2|3|4|5|99), xMotivo? (15-255 chars, obrigatório quando cMotivo=99) }
      *   - prest: { CNPJ|CPF, email?, regTrib: { opSimpNac, regEspTrib } }
      *   - toma?: { CNPJ|CPF, xNome?, end?: { endNac?: { cMun?, CEP? }, xLgr?, nro?, xCpl?, xBairro? }, fone?, email? }
-     *   - indDest? (0|1). NT 009 release 2: obrigatório na produção restrita, entre toma e serv.
+     *   - indDest? (0|1). NT 009 release 2: obrigatório na produção restrita, entre toma e serv. Em tpAmb 2, a omissão grava 0.
      *   - dest?: quando indDest=1. { CNPJ|CPF|NIF|cNaoNIF, xNome, end?: { endNac?: { cMun?, CEP? }|endExt?: { cPais, cEndPost, xCidade, xEstProvReg }, xLgr, nro, xCpl?, xBairro }, fone?, email? }
      *   - serv: { locPrest: { cLocPrestacao }, cServ: { cTribNac, cTribMun?, xDescServ }, atvEvento?: { xNome, dtIni, dtFim, idAtvEvt?|end?: { CEP?|endExt?: { cEndPost, xCidade, xEstProvReg }, xLgr, nro, xCpl?, xBairro } } }
      *   - valores: { vServPrest: { vServ }, trib: { tribMun: { tribISSQN, tpRetISSQN }, totTrib?: { vTotTrib?: { vTotTribFed, vTotTribEst, vTotTribMun } } } }
@@ -111,9 +111,13 @@ final class DpsXmlFactory
 
         // NT 009 release 2 (XSD 2026-11-24): indDest sai de IBSCBS e fica na raiz
         // de infDPS, depois de toma e antes de serv. Sem a tag, a produção restrita
-        // rejeita serv com E1235. Só grava quando vier preenchido.
+        // rejeita serv com E1235. Em tpAmb 2, a omissão vale 0 (destinatário = tomador).
+        // Em produção a tag só sai quando vier preenchida: o leiaute antigo rejeita a tag.
         $indDestRaw = $inf['indDest'] ?? null;
         $indDest = is_scalar($indDestRaw) ? trim((string) $indDestRaw) : '';
+        if ($indDest === '' && $tpAmb === '2') {
+            $indDest = '0';
+        }
         if ($indDest !== '') {
             if (!in_array($indDest, ['0', '1'], true)) {
                 throw new ValidationException('infDPS.indDest must be 0 or 1.');

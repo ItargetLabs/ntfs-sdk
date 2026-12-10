@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "468e8e1a26e19323d2f88cfb4887ba7b",
+    "content-hash": "6b1b8225013bca71b2201a0704909650",
     "packages": [
         {
             "name": "andrevabo/danfse-nacional",

@@ -57,7 +57,7 @@ final class Sefin
         $password = $this->certificateConfig->getPrivateKeyPassword();
         if ($password !== null && trim($password) !== '') {
             // Se a chave estiver criptografada, o PEM pode requerer a senha no header.
-            // O xmlseclibs delega ao OpenSSL; então garantimos que o key esteja em formato que o OpenSSL consiga ler.
+            // Valida a senha pelo OpenSSL antes de assinar; então garantimos que o key esteja em formato que o OpenSSL consiga ler.
             $res = openssl_pkey_get_private($keyPem, $password);
             if ($res === false) {
                 throw new \SefinSdk\Exception\ValidationException('Unable to read private key with provided password.');
